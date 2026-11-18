@@ -1,5 +1,5 @@
 import { Dialog, Transition } from "@headlessui/react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Select from "react-select";
 import { useFormik } from "formik";
 import * as Yup from "yup";
@@ -14,6 +14,8 @@ import {
   handleNumericPaste,
 } from "../../../Helper/Inputhelpers";
 import { RiImageAddLine } from "react-icons/ri";
+import { IoIosSearch } from "react-icons/io";
+import { IoClose } from "react-icons/io5";
 import { authAxios } from "../../../Config/config";
 // import { authAxios } from "../../../config/config";
 import { sanitizeInput } from "../../../Helper/helper";
@@ -57,6 +59,13 @@ const AddNewCircle = ({
   const [coverPreview, setCoverPreview] = useState(null);
   const [iconPreview, setIconPreview] = useState(null);
 
+  // Tribe owner lookup (same live user search used by the Topbar).
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const [ownerResults, setOwnerResults] = useState([]);
+  const [showOwnerResults, setShowOwnerResults] = useState(false);
+  const [loadingOwnerSearch, setLoadingOwnerSearch] = useState(false);
+  const ownerRef = useRef(null);
+
   const formik = useFormik({
     initialValues: {
       name: "",
@@ -68,10 +77,19 @@ const AddNewCircle = ({
       status: "",
       is_featured: false,
       parent_id: null,
+      owner_id: null,
     },
     validationSchema: Yup.object({
       name: Yup.string().required("Name is required"),
       circle_group_id: Yup.object().nullable().required("Tribes is required"),
+      owner_id: Yup.object()
+        .nullable()
+        .required("Tribe owner is required")
+        .test(
+          "ownerSelected",
+          "Please select a tribe owner from the list",
+          (value) => !!value?.value,
+        ),
       bio: Yup.string().required("Bio is required"),
       position: Yup.number()
         .typeError("Position must be a number")
@@ -103,6 +121,7 @@ const AddNewCircle = ({
         formData.append("name", values.name);
         formData.append("circle_group_id", values.circle_group_id.value);
         formData.append("parent_id", values.parent_id?.value ?? 0);
+        formData.append("owner_id", values.owner_id?.value ?? "");
         formData.append("bio", values.bio);
         formData.append("position", values.position);
         formData.append("status", values.status);
@@ -139,6 +158,83 @@ const AddNewCircle = ({
       }
     },
   });
+
+  // Live user lookup for the owner field, mirroring the Topbar search.
+  const searchOwners = async (value) => {
+    if (!value.trim()) {
+      setOwnerResults([]);
+      setShowOwnerResults(false);
+      return;
+    }
+
+    try {
+      setLoadingOwnerSearch(true);
+
+      const response = await authAxios().get("/dashboard/search", {
+        params: {
+          search: value,
+        },
+      });
+
+      if (response.data.success) {
+        setOwnerResults(response.data.data || []);
+        setShowOwnerResults(true);
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Search failed");
+    } finally {
+      setLoadingOwnerSearch(false);
+    }
+  };
+
+  useEffect(() => {
+    // The input already holds the selected owner's name (just picked or
+    // prefilled on edit), so there is nothing to look up.
+    if (
+      formik.values.owner_id &&
+      ownerSearch === formik.values.owner_id.label
+    ) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      searchOwners(ownerSearch);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [ownerSearch, formik.values.owner_id]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (ownerRef.current && !ownerRef.current.contains(event.target)) {
+        setShowOwnerResults(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const handleSelectOwner = (owner) => {
+    formik.setFieldValue("owner_id", {
+      value: owner.id,
+      label: owner.name,
+      username: owner.username,
+    });
+    setOwnerSearch(owner.name || "");
+    setShowOwnerResults(false);
+  };
+
+  const handleClearOwner = () => {
+    formik.setFieldValue("owner_id", null);
+    formik.setFieldTouched("owner_id", true);
+    setOwnerSearch("");
+    setOwnerResults([]);
+    setShowOwnerResults(false);
+  };
 
   // Build/revoke the cover image preview URL whenever the file changes
   useEffect(() => {
@@ -179,6 +275,9 @@ const AddNewCircle = ({
   useEffect(() => {
     if (!editId) {
       formik.resetForm();
+      setOwnerSearch("");
+      setOwnerResults([]);
+      setShowOwnerResults(false);
     }
   }, [editId]);
 
@@ -219,7 +318,42 @@ const AddNewCircle = ({
             position: data.position ?? "",
             status: data.status || "",
             is_featured: data.is_featured ?? false,
+            owner_id: data.owner_id
+              ? {
+                  value: data.owner_id,
+                  label: data.owner?.name || "",
+                  username: data.owner?.username || "",
+                }
+              : null,
           });
+
+          // Show the current owner in the lookup input. The tribe payload
+          // may only carry owner_id, so fall back to the user endpoint.
+          if (data.owner_id) {
+            if (data.owner?.name) {
+              setOwnerSearch(data.owner.name);
+            } else {
+              try {
+                const ownerRes = await authAxios().get(
+                  `/user/${data.owner_id}`,
+                );
+                const ownerData = ownerRes?.data?.data;
+
+                if (ownerData) {
+                  formik.setFieldValue("owner_id", {
+                    value: data.owner_id,
+                    label: ownerData.name || "",
+                    username: ownerData.username || "",
+                  });
+                  setOwnerSearch(ownerData.name || "");
+                }
+              } catch (ownerErr) {
+                console.error("Failed to load tribe owner:", ownerErr);
+              }
+            }
+          } else {
+            setOwnerSearch("");
+          }
 
           // Existing image preview
           setCoverPreview(data.cover_image_url || null);
@@ -235,6 +369,9 @@ const AddNewCircle = ({
 
   const handleClose = () => {
     formik.resetForm();
+    setOwnerSearch("");
+    setOwnerResults([]);
+    setShowOwnerResults(false);
     onClose();
   };
 
@@ -347,6 +484,99 @@ const AddNewCircle = ({
                       onBlur={() => formik.setFieldTouched("parent_id", true)}
                       placeholder="Parent Tribe"
                     />
+                  </div>
+
+                  {/* Tribe Owner */}
+                  <div>
+                    <label className="block mb-2 text-sm font-medium">
+                      Tribe Owner<span className="text-red-600">*</span>
+                    </label>
+
+                    <div className="relative" ref={ownerRef}>
+                      <span className="absolute left-[12px] top-[50%] translate-y-[-50%]">
+                        <IoIosSearch className="text-xl text-gray-500" />
+                      </span>
+
+                      <input
+                        type="text"
+                        name="owner_search"
+                        autoComplete="off"
+                        value={ownerSearch}
+                        onChange={(e) => {
+                          setOwnerSearch(e.target.value);
+
+                          // Typing invalidates the previous selection.
+                          if (formik.values.owner_id) {
+                            formik.setFieldValue("owner_id", null);
+                          }
+                        }}
+                        onFocus={() => {
+                          if (ownerResults.length) {
+                            setShowOwnerResults(true);
+                          }
+                        }}
+                        onBlur={() => formik.setFieldTouched("owner_id", true)}
+                        className="custom--input w-full !pl-[40px] !pr-[40px]"
+                        placeholder="Search users — name, mobile, or ID"
+                      />
+
+                      {(ownerSearch || formik.values.owner_id) && (
+                        <button
+                          type="button"
+                          onClick={handleClearOwner}
+                          className="absolute right-[12px] top-[50%] translate-y-[-50%] text-gray-500"
+                        >
+                          <IoClose className="text-xl" />
+                        </button>
+                      )}
+
+                      {showOwnerResults && (
+                        <div className="absolute top-[100%] mt-1 left-0 w-full bg-white rounded-lg shadow-lg border z-50 max-h-[220px] overflow-y-auto">
+                          {loadingOwnerSearch && (
+                            <p className="p-3 text-sm text-gray-500">
+                              Searching...
+                            </p>
+                          )}
+
+                          {!loadingOwnerSearch && ownerResults.length === 0 && (
+                            <p className="p-3 text-sm text-gray-500">
+                              No users found
+                            </p>
+                          )}
+
+                          {ownerResults.map((owner) => (
+                            <div
+                              key={owner.id}
+                              className="p-3 hover:bg-gray-100 cursor-pointer border-b last:border-b-0"
+                              onClick={() => handleSelectOwner(owner)}
+                            >
+                              <p className="font-semibold text-sm">
+                                {owner.name}
+                              </p>
+
+                              <p className="text-xs text-gray-500">
+                                @{owner.username}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {formik.values.owner_id && (
+                      <p className="text-xs text-gray-600 mt-1">
+                        Selected owner: {formik.values.owner_id.label}
+                        {formik.values.owner_id.username
+                          ? ` (@${formik.values.owner_id.username})`
+                          : ""}
+                      </p>
+                    )}
+
+                    {formik.touched.owner_id && formik.errors.owner_id && (
+                      <p className="text-red-500 text-sm mt-1">
+                        {formik.errors.owner_id}
+                      </p>
+                    )}
                   </div>
 
                   {/* Bio */}

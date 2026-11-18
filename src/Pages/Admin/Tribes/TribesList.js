@@ -245,6 +245,7 @@ const TribesList = (props) => {
                     <th className="px-2 py-4 min-w-[200px]">Name</th>
                     <th className="px-2 py-4 min-w-[120px]">Tribe Group</th>
                     <th className="px-2 py-4 min-w-[120px]">Parent</th>
+                    <th className="px-2 py-4 min-w-[150px]">Tribe Owner</th>
                     <th className="px-2 py-4 min-w-[100px] text-center">
                       Members
                     </th>
@@ -301,6 +302,22 @@ const TribesList = (props) => {
 
                         <td className="px-2 py-4">
                           {row.parent?.name ?? "--"}
+                        </td>
+
+                        <td className="px-2 py-4">
+                          {row.owner?.name ? (
+                            <div className="whitespace-normal break-words">
+                              <p>{row.owner.name}</p>
+
+                              {row.owner?.username && (
+                                <p className="text-[11px] text-gray-400">
+                                  @{row.owner.username}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            "--"
+                          )}
                         </td>
 
                         <td className="px-2 py-4 text-center">
@@ -375,7 +392,7 @@ const TribesList = (props) => {
                   ) : (
                     <tr>
                       <td
-                        colSpan={13}
+                        colSpan={14}
                         className="px-4 py-6 text-center text-gray-500"
                       >
                         No records found.
