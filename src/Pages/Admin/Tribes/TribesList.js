@@ -255,9 +255,9 @@ const TribesList = (props) => {
                     <th className="px-2 py-4 min-w-[100px] text-center">
                       posts
                     </th>
-                    <th className="px-2 py-4 min-w-[120px] text-center">
+                    {/* <th className="px-2 py-4 min-w-[120px] text-center">
                       moderators
-                    </th>
+                    </th> */}
                     <th className="px-2 py-4 min-w-[100px] text-center">
                       Status
                     </th>
@@ -332,9 +332,9 @@ const TribesList = (props) => {
                           {row.posts_count}
                         </td>
 
-                        <td className="px-2 py-4 text-center">
+                        {/* <td className="px-2 py-4 text-center">
                           {row.moderators ?? 0}
-                        </td>
+                        </td> */}
 
                         <td className="px-2 py-4 text-center">
                           <span
