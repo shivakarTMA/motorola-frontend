@@ -32,6 +32,7 @@ import RetailerList from "../Pages/Admin/Retailer/RetailerList";
 import CampusList from "../Pages/Admin/Campus/CampusList";
 import CampusReport from "../Pages/Admin/Reports/CampusReport";
 import RetailerReport from "../Pages/Admin/Reports/RetailerReport";
+import Notification from "../Pages/Admin/Notification/Notification";
 
 
 // Helper function — outside the Routing component
@@ -93,6 +94,13 @@ export default function Routing() {
           path="/tribes"
           element={roleRoute(
             <TribesList />,
+            ADMIN_ONLY
+          )}
+        />
+        <Route
+          path="/notification"
+          element={roleRoute(
+            <Notification />,
             ADMIN_ONLY
           )}
         />

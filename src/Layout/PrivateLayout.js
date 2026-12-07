@@ -20,6 +20,7 @@ export default function PrivateLayout({ children }) {
     { path: "/user/:id", title: "View User" },
     { path: "/tribe-groups", title: "Tribe Groups" },
     { path: "/tribes", title: "Tribes" },
+    { path: "/notification", title: "Notification" },
     { path: "/app-banner", title: "App Banner" },
     { path: "/roles", title: "Roles" },
     { path: "/role", title: "Create Role" },

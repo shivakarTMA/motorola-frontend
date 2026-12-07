@@ -21,6 +21,7 @@ import { HiUsers } from "react-icons/hi";
 import { TbSitemapFilled } from "react-icons/tb";
 import { RiArticleFill, RiPushpin2Fill } from "react-icons/ri";
 import { useSelector } from "react-redux";
+import { IoIosNotifications } from "react-icons/io";
 
 const Sidebar = ({ toggleMenuBar, setToggleMenuBar }) => {
   const location = useLocation();
@@ -202,7 +203,14 @@ const Sidebar = ({ toggleMenuBar, setToggleMenuBar }) => {
                 <TbSitemapFilled className="menu--icon" />
                 <span className="nav-text">Tribes</span>
               </Link>
-
+              {/*Notification  */}
+               <Link
+                to="/notification"
+                className={`nav-link ${isActive("/notification") ? "active" : ""}`}
+              >
+                <IoIosNotifications className="menu--icon" />
+                <span className="nav-text">Notification</span>
+              </Link>
               {/* Configuration */}
               <div
                 className="nav-link d-flex justify-between align-items-center mb-2 dropdown--menu"
