@@ -704,7 +704,7 @@ const AllUsersList = (props) => {
                         </td>
 
                         <td className="px-2 py-4">
-                        {row?.referrer_name}
+                        {row.username ? row.referrer_name : "--"}
                         </td>
                         <td className="px-2 py-4 text-center">
                           <StatusBadge status={row.status} />
