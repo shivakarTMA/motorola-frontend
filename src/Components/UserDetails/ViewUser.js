@@ -439,7 +439,7 @@ const ViewUser = (props) => {
                         accentColor="#6366F1"
                         value={basicInfoUser?.posts_count}
                         label="Hot takes posted"
-                        onClick={() => goToUserContent("/hot-take")}
+                        onClick={() => goToUserContent("/hot-take?user_id=" + basicInfoUser?.id)}
                       />
                       <ActivityCard
                         icon={
@@ -452,7 +452,7 @@ const ViewUser = (props) => {
                         accentColor="#059669"
                         value={basicInfoUser?.articles_count}
                         label="Deep Dives posted"
-                        onClick={() => goToUserContent("/deep-dive")}
+                        onClick={() => goToUserContent("/deep-dive?user_id=" + basicInfoUser?.id)}
                       />
                       <ActivityCard
                         icon={
@@ -465,7 +465,7 @@ const ViewUser = (props) => {
                         accentColor="#7C3AED"
                         value={basicInfoUser?.polls_count}
                         label="Vibe Checks posted"
-                        onClick={() => goToUserContent("/vibe-check")}
+                        onClick={() => goToUserContent("/vibe-check?user_id=" + basicInfoUser?.id)}
                       />
                     </div>
 

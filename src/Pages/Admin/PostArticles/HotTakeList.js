@@ -83,7 +83,10 @@ const HotTakeList = (props) => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
-  const fetchHotTakeList = async (currentPage = page, searchText = debouncedSearch) => {
+  const fetchHotTakeList = async (
+    currentPage = page,
+    searchText = debouncedSearch
+  ) => {
     try {
       setLoading(true);
 
@@ -101,8 +104,12 @@ const HotTakeList = (props) => {
         params.status = statusFilter;
       }
 
-      if (filterUserNameGroup?.value) {
-        params.user_id = filterUserNameGroup.value;
+      // User ID filter
+      const selectedUserId =
+        filterUserNameGroup?.value || userIdFromUrl;
+
+      if (selectedUserId) {
+        params.user_id = selectedUserId;
       }
 
       if (filterTribeGroup?.value) {
@@ -132,7 +139,9 @@ const HotTakeList = (props) => {
 
       if (resData.success) {
         setHotTakeList(resData.data.items);
+
         const paginationData = resData.data.pagination;
+
         setPage(paginationData.page);
         setTotalPages(paginationData.totalPages);
         setTotalCount(paginationData.total);
@@ -140,7 +149,9 @@ const HotTakeList = (props) => {
         toast.error(resData.message);
       }
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Something went wrong");
+      toast.error(
+        error?.response?.data?.message || "Something went wrong"
+      );
     } finally {
       setLoading(false);
     }
@@ -330,11 +341,39 @@ const HotTakeList = (props) => {
     }
   }, [filterTribeGroup]);
 
+  const fetchUserById = async (userId) => {
+    try {
+      setLoadingUsers(true);
+
+      const response = await authAxios().get(`/user/${userId}`);
+
+      const resData = response?.data;
+
+      if (resData?.success && resData?.data) {
+        const user = resData.data;
+
+        const selectedUser = {
+          value: user.id,
+          label: user.username || user.display_username,
+        };
+
+        setFilterUserNameGroup(selectedUser);
+        setUserNameInput(selectedUser.label);
+      }
+    } catch (error) {
+      toast.error(
+        error?.response?.data?.message || "Unable to load selected user"
+      );
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
   useEffect(() => {
     fetchTribeGroupList();
 
     if (userIdFromUrl) {
-      fetchUsersList("");
+      fetchUserById(userIdFromUrl);
     }
   }, []);
 
@@ -502,7 +541,7 @@ const HotTakeList = (props) => {
               )}
 
               {/* Search Results */}
-              {showUserResults && (
+              {showUserResults && !filterUserNameGroup && (
                 <div className="absolute top-full left-0 w-full bg-white rounded-lg shadow-lg border z-50 max-h-[250px] overflow-y-auto">
 
                   {loadingUsers && (

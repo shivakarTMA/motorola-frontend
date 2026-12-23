@@ -101,8 +101,12 @@ const DeepDiveList = (props) => {
         params.status = statusFilter;
       }
 
-      if (filterUserNameGroup?.value) {
-        params.user_id = filterUserNameGroup.value;
+      // User ID filter
+      const selectedUserId =
+        filterUserNameGroup?.value || userIdFromUrl;
+
+      if (selectedUserId) {
+        params.user_id = selectedUserId;
       }
 
       if (filterTribeGroup?.value) {
@@ -330,11 +334,39 @@ const DeepDiveList = (props) => {
     }
   }, [filterTribeGroup]);
 
+  const fetchUserById = async (userId) => {
+      try {
+        setLoadingUsers(true);
+  
+        const response = await authAxios().get(`/user/${userId}`);
+  
+        const resData = response?.data;
+  
+        if (resData?.success && resData?.data) {
+          const user = resData.data;
+  
+          const selectedUser = {
+            value: user.id,
+            label: user.username || user.display_username,
+          };
+  
+          setFilterUserNameGroup(selectedUser);
+          setUserNameInput(selectedUser.label);
+        }
+      } catch (error) {
+        toast.error(
+          error?.response?.data?.message || "Unable to load selected user"
+        );
+      } finally {
+        setLoadingUsers(false);
+      }
+    };
+
   useEffect(() => {
     fetchTribeGroupList();
 
     if (userIdFromUrl) {
-      fetchUsersList("");
+      fetchUserById(userIdFromUrl);
     }
   }, []);
 
@@ -502,7 +534,7 @@ const DeepDiveList = (props) => {
               )}
 
               {/* Search Results */}
-              {showUserResults && (
+              {showUserResults && !filterUserNameGroup && (
                 <div className="absolute top-full left-0 w-full bg-white rounded-lg shadow-lg border z-50 max-h-[250px] overflow-y-auto">
 
                   {loadingUsers && (
