@@ -187,7 +187,7 @@ const AllUsersList = (props) => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [page, setPage] = useState(1);
-  const [rowsPerPage] = useState(10);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
@@ -344,6 +344,7 @@ const AllUsersList = (props) => {
     status,
     consent,
     isNewUsersFilter,
+    rowsPerPage,
   ]);
 
   useEffect(() => {
@@ -735,6 +736,10 @@ const AllUsersList = (props) => {
               onPageChange={(newPage) => {
                 setPage(newPage);
                 fetchAllUsers(newPage);
+              }}
+              onRowsPerPageChange={(newLimit) => {
+                setPage(1);
+                setRowsPerPage(newLimit);
               }}
             />
           </div>

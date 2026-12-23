@@ -1,6 +1,8 @@
 import React from "react";
 import { FaAngleLeft, FaAngleRight } from "react-icons/fa6";
 
+const ROWS_OPTIONS = [10, 20, 50, 100];
+
 const Pagination = ({
   page,
   totalPages,
@@ -8,6 +10,7 @@ const Pagination = ({
   totalCount,
   currentDataLength,
   onPageChange,
+  onRowsPerPageChange,
 }) => {
 
   const start = currentDataLength === 0 ? 0 : (page - 1) * rowsPerPage + 1;
@@ -29,10 +32,29 @@ const Pagination = ({
   return (
     <div className="flex justify-between items-center mt-4 gap-2">
       {/* Showing Info */}
+      <div className="flex items-center gap-4">
       <p className="text-gray-700 text-sm">
         {/* Showing {start} to {end} of {totalCount} entries */}
         {totalCount} entries found.
       </p>
+
+      {onRowsPerPageChange && totalCount > ROWS_OPTIONS[0] && (
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          Rows per page
+          <select
+            value={rowsPerPage}
+            onChange={(e) => onRowsPerPageChange(Number(e.target.value))}
+            className="border rounded px-2 py-1 text-sm bg-white outline-none focus:border-black"
+          >
+            {ROWS_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      </div>
 
       {/* Pagination Controls */}
       {totalCount > rowsPerPage && (
