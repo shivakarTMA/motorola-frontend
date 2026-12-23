@@ -3,13 +3,13 @@ import { Fragment, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { authAxios } from "../../../Config/config";
 import { formatText, formatWithTimeDate } from "../../../Helper/helper";
-import {
-  formatNumber,
-  getGroupText,
-  getTribeText,
-  openRate,
-  statusClass,
-} from "./notificationHelpers";
+import { formatNumber, openRate, statusClass } from "./notificationHelpers";
+
+// [{ id, name }] -> "A, B"
+const joinNames = (list) =>
+  Array.isArray(list) && list.length
+    ? list.map((item) => item.name).join(", ")
+    : "--";
 
 const StatCard = ({ label, value, footer }) => (
   <div className="border border-gray-200 rounded-lg p-3">
@@ -34,7 +34,7 @@ const ViewNotification = ({ open, onClose, viewId }) => {
 
     const fetchNotification = async () => {
       try {
-        const res = await authAxios().get(`/notification/${viewId}`);
+        const res = await authAxios().get(`/marketing-notification/${viewId}`);
         if (res?.data?.success) {
           setData(res.data.data);
         } else {
@@ -52,9 +52,6 @@ const ViewNotification = ({ open, onClose, viewId }) => {
     onClose();
     setData(null);
   };
-
-  const deliveredFinal = data?.delivered_percent != null;
-  const breakdown = data?.not_delivered_breakdown || [];
 
   return (
     <Transition appear show={open} as={Fragment}>
@@ -108,11 +105,11 @@ const ViewNotification = ({ open, onClose, viewId }) => {
                       <Field label="Title">
                         <span className="font-semibold">{data.title}</span>
                       </Field>
-                      <Field label="Message">{data.message}</Field>
+                      <Field label="Message">{data.body || "--"}</Field>
                       <Field label="Image">
-                        {data.image ? (
+                        {data.image_url ? (
                           <img
-                            src={data.image}
+                            src={data.image_url}
                             alt={data.title}
                             className="w-full aspect-[2/1] rounded object-cover border"
                           />
@@ -122,13 +119,14 @@ const ViewNotification = ({ open, onClose, viewId }) => {
                       </Field>
 
                       <div className="grid grid-cols-2 gap-4">
-                        <Field label="Tribe Group">{getGroupText(data)}</Field>
-                        <Field label="Tribe">{getTribeText(data)}</Field>
+                        <Field label="Tribe Group">
+                          {joinNames(data.circle_group)}
+                        </Field>
+                        <Field label="Tribe">{joinNames(data.circle)}</Field>
                         <Field
                           label={data.status === "SENT" ? "Sent on" : "Send time"}
                         >
-                          {formatWithTimeDate(data.sent_at || data.scheduled_at) ||
-                            "--"}
+                          {formatWithTimeDate(data.scheduled_at) || "--"}
                         </Field>
                         <Field label="Created by">
                           {data.staff?.name || "--"}
@@ -145,23 +143,23 @@ const ViewNotification = ({ open, onClose, viewId }) => {
                         <div className="grid grid-cols-3 gap-2">
                           <StatCard
                             label="Sent"
-                            value={formatNumber(data.sent_count)}
+                            value={formatNumber(data.recipients_count)}
                             footer={
                               <p className="text-xs text-gray-500">
-                                {formatNumber(data.failed_count ?? 0)} failed
+                                {data?.recipients_count - data?.delivered_count} failed
                               </p>
                             }
                           />
                           <StatCard
                             label="Delivered"
-                            value={
-                              deliveredFinal
-                                ? `${data.delivered_percent}%`
-                                : "Updating"
-                            }
+                            value={formatNumber(data.delivered_count)}
                             footer={
                               <p className="text-xs text-gray-500">
-                                {data.delivery_final ? "Final" : "Updating"}
+                                {openRate(
+                                  data.delivered_count,
+                                  data.recipients_count,
+                                )}{" "}
+                                of sent
                               </p>
                             }
                           />
@@ -170,31 +168,15 @@ const ViewNotification = ({ open, onClose, viewId }) => {
                             value={formatNumber(data.opened_count)}
                             footer={
                               <p className="text-xs font-semibold text-green-700">
-                                {openRate(data.opened_count, data.sent_count)}{" "}
+                                {openRate(
+                                  data.opened_count,
+                                  data.recipients_count,
+                                )}{" "}
                                 of sent
                               </p>
                             }
                           />
                         </div>
-
-                        {deliveredFinal && breakdown.length > 0 && (
-                          <div className="mt-4 text-xs">
-                            <p className="font-semibold mb-2">
-                              Not delivered (
-                              {Math.round((100 - data.delivered_percent) * 10) /
-                                10}
-                              %)
-                            </p>
-                            <div className="grid grid-cols-[1fr_auto] gap-y-1 text-gray-700">
-                              {breakdown.map((item) => (
-                                <Fragment key={item.label}>
-                                  <span>{item.label}</span>
-                                  <span>{item.percent}%</span>
-                                </Fragment>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>

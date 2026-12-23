@@ -20,19 +20,21 @@ import {
 } from "../../../Helper/helper";
 import AddNewNotification from "./AddNewNotification";
 import ViewNotification from "./ViewNotification";
-import {
-  formatNumber,
-  getGroupText,
-  getTribeText,
-  openRate,
-  statusClass,
-} from "./notificationHelpers";
+import { formatNumber, openRate, statusClass } from "./notificationHelpers";
+import { TbCancel } from "react-icons/tb";
 
 const statusType = [
   { label: "Scheduled", value: "SCHEDULED" },
   { label: "Sent", value: "SENT" },
   { label: "Failed", value: "FAILED" },
+  { label: "Canceled", value: "CANCELED" },
 ];
+
+// [{ id, name }] -> "A, B"
+const joinNames = (list) =>
+  Array.isArray(list) && list.length
+    ? list.map((item) => item.name).join(", ")
+    : "--";
 
 const Notification = (props) => {
   const { setLoading } = props;
@@ -56,44 +58,46 @@ const Notification = (props) => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
-//   const fetchNotifications = async (currentPage = page) => {
-//     try {
-//       setLoading(true);
+  const fetchNotifications = async (currentPage = page) => {
+    try {
+      setLoading(true);
 
-//       const params = {
-//         page: currentPage,
-//         limit: rowsPerPage,
-//       };
+      const params = {
+        page: currentPage,
+        limit: rowsPerPage,
+      };
 
-//       if (statusFilter) params.status = statusFilter;
-//       if (groupFilter) params.circle_group_id = groupFilter;
+      if (statusFilter) params.status = statusFilter;
+      if (groupFilter) params.circle_group_ids = groupFilter;
 
-//       if (startDate && endDate) {
-//         params.date_from = format(startDate, "yyyy-MM-dd");
-//         params.date_to = format(endDate, "yyyy-MM-dd");
-//       }
+      if (startDate && endDate) {
+        params.scheduled_at_from = format(startDate, "yyyy-MM-dd");
+        params.scheduled_at_to = format(endDate, "yyyy-MM-dd");
+      }
 
-//       const response = await authAxios().get("/notification", { params });
-//       const resData = response?.data;
+      const response = await authAxios().get("/marketing-notification", {
+        params,
+      });
+      const resData = response?.data;
 
-//       if (resData?.success) {
-//         setNotifications(resData.data.items || []);
-//         const paginationData = resData.data.pagination;
-//         setPage(paginationData.page);
-//         setTotalPages(paginationData.totalPages);
-//         setTotalCount(paginationData.total);
-//       } else {
-//         toast.error(resData?.message);
-//       }
-//     } catch (error) {
-//       toast.error(error?.response?.data?.message || "Something went wrong");
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
+      if (resData?.success) {
+        setNotifications(resData.data?.items || []);
+        const paginationData = resData.data?.pagination || {};
+        setPage(paginationData.page || 1);
+        setTotalPages(paginationData.totalPages || 1);
+        setTotalCount(paginationData.total || 0);
+      } else {
+        toast.error(resData?.message);
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // fetchNotifications();
+    fetchNotifications(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDate, endDate, statusFilter, groupFilter]);
 
@@ -141,19 +145,22 @@ const Notification = (props) => {
   const handleDelete = async () => {
     try {
       setLoading(true);
-      const response = await authAxios().delete(`/notification/${deleteId}`);
+      // const response = await authAxios().delete(
+      const response = await authAxios().put(
+        `/marketing-notification/${deleteId}`, { status: "CANCELED" },
+      );
 
       if (response.data.success) {
-        toast.success("Notification deleted successfully");
+        toast.success("Notification canceled successfully");
         setDeleteModal(false);
         setDeleteId(null);
-        // fetchNotifications();
+        fetchNotifications();
       } else {
         toast.error(response.data.message);
       }
     } catch (error) {
       toast.error(
-        error?.response?.data?.message || "Failed to delete notification.",
+        error?.response?.data?.message || "Failed to cancel notification.",
       );
     } finally {
       setLoading(false);
@@ -165,7 +172,7 @@ const Notification = (props) => {
       <div className="space-y-6">
         <div className="relative flex lg:flex-row flex-col justify-between gap-4">
           <div className="flex lg:flex-row flex-col gap-2 flex-1">
-            <div className="lg:max-w-[200px] w-full">
+            <div className="lg:min-w-[200px] lg:w-fit w-full relative">
               <DateRangePicker
                 onChange={handleDateRangeChange}
                 panelOffsetTop={100}
@@ -216,9 +223,11 @@ const Notification = (props) => {
                     <th className="px-2 py-4 min-w-[180px]">Tribes</th>
                     <th className="px-2 py-4 min-w-[120px]">Created By</th>
                     <th className="px-2 py-4 min-w-[150px]">Send Time</th>
-                    <th className="px-2 py-4 min-w-[80px] text-right">Sent</th>
-                    <th className="px-2 py-4 min-w-[80px] text-right">Delivered</th>
-                    <th className="px-2 py-4 min-w-[110px] text-right">
+                    <th className="px-2 py-4 min-w-[80px] text-center">Sent</th>
+                    <th className="px-2 py-4 min-w-[80px] text-center">
+                      Delivered
+                    </th>
+                    <th className="px-2 py-4 min-w-[110px] text-center">
                       Opened
                     </th>
                     <th className="px-2 py-4 min-w-[100px] text-center">
@@ -241,10 +250,11 @@ const Notification = (props) => {
                           key={row.id || index}
                           className="border-b hover:bg-gray-50 text-xs"
                         >
+                          {/* Image */}
                           <td className="px-2 py-4">
-                            {row.image ? (
+                            {row.image_url ? (
                               <img
-                                src={row.image}
+                                src={row.image_url}
                                 alt={row.title}
                                 className="w-14 h-7 rounded object-cover"
                               />
@@ -255,57 +265,57 @@ const Notification = (props) => {
                             )}
                           </td>
 
+                          {/* Title */}
                           <td className="px-2 py-4 font-medium text-gray-900">
                             <div className="whitespace-normal break-words">
                               {row.title}
                             </div>
                           </td>
 
-                          <td className="px-2 py-4">{getGroupText(row)}</td>
-
+                          {/* Tribe Group */}
                           <td className="px-2 py-4">
                             <div className="whitespace-normal break-words">
-                              {getTribeText(row)}
+                              {joinNames(row.circle_group)}
                             </div>
                           </td>
 
+                          {/* Tribes */}
+                          <td className="px-2 py-4">
+                            <div className="whitespace-normal break-words">
+                              {joinNames(row.circle)}
+                            </div>
+                          </td>
+
+                          {/* Created By */}
                           <td className="px-2 py-4">
                             {row.staff?.name || "--"}
                           </td>
 
+                          {/* Send Time */}
                           <td className="px-2 py-4 whitespace-nowrap">
-                            {formatWithTimeDate(
-                              row.sent_at || row.scheduled_at,
-                            ) || "--"}
+                            {formatWithTimeDate(row.scheduled_at) || "--"}
                           </td>
 
-                          <td className="px-2 py-4 text-right">
-                            {isSent ? formatNumber(row.sent_count) : "-"}
+                          {/* Sent */}
+                          <td className="px-2 py-4 text-center">
+                            {isSent ? formatNumber(row.recipients_count) : "--"}
                           </td>
 
-                          <td
-                            className={`px-2 py-4 text-right ${
-                              isSent && row.delivered_percent == null
-                                ? "text-gray-400"
-                                : ""
-                            }`}
-                          >
-                            {!isSent
-                              ? "-"
-                              : row.delivered_percent == null
-                                ? "Updating"
-                                : `${row.delivered_percent}%`}
-                          </td>
-
-                          <td className="px-2 py-4 text-right">
+                          {/* Delivered */}
+                          <td className="px-2 py-4 text-center">
                             {isSent
-                              ? `${formatNumber(row.opened_count)} (${openRate(
-                                  row.opened_count,
-                                  row.sent_count,
-                                )})`
-                              : "-"}
+                              ? `${formatNumber(row.delivered_count)}`
+                              : "--"}
                           </td>
 
+                          {/* Opened */}
+                          <td className="px-2 py-4 text-center">
+                            {isSent
+                              ? `${formatNumber(row.opened_count)}`
+                              : "--"}
+                          </td>
+
+                          {/* Status */}
                           <td className="px-2 py-4 text-center">
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-medium ${statusClass(
@@ -316,6 +326,7 @@ const Notification = (props) => {
                             </span>
                           </td>
 
+                          {/* Actions */}
                           <td className="px-2 py-4">
                             <div className="flex items-center justify-center gap-[1px]">
                               {isScheduled ? (
@@ -338,7 +349,7 @@ const Notification = (props) => {
 
                                   <Tooltip
                                     id={`tooltip-delete-${row.id}`}
-                                    content="Delete"
+                                    content="Cancel"
                                     place="left"
                                   >
                                     <button
@@ -348,7 +359,7 @@ const Notification = (props) => {
                                       }}
                                       className="text-red-500 bg-red-100 w-[30px] h-[30px] flex items-center justify-center rounded-r-md"
                                     >
-                                      <FiTrash2 size={18} />
+                                      <TbCancel size={18} />
                                     </button>
                                   </Tooltip>
                                 </>
@@ -384,6 +395,7 @@ const Notification = (props) => {
                 </tbody>
               </table>
             </div>
+
             {/* Pagination */}
             <Pagination
               page={page}
@@ -393,7 +405,7 @@ const Notification = (props) => {
               currentDataLength={notifications.length}
               onPageChange={(newPage) => {
                 setPage(newPage);
-                // fetchNotifications(newPage);
+                fetchNotifications(newPage);
               }}
             />
           </div>
@@ -408,7 +420,7 @@ const Notification = (props) => {
           setAddNew(false);
           setEditId(null);
         }}
-        // onSuccess={() => fetchNotifications()}
+        onSuccess={() => fetchNotifications()}
       />
 
       <ViewNotification
@@ -427,11 +439,11 @@ const Notification = (props) => {
         <div className="fixed inset-0 flex items-center justify-center p-4">
           <DialogPanel className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
             <DialogTitle className="text-lg font-semibold text-gray-900">
-              Delete Notification
+              Cancel Notification
             </DialogTitle>
 
             <p className="mt-3 text-sm text-gray-600">
-              Are you sure you want to delete this scheduled notification? It
+              Are you sure you want to cancel this scheduled notification? It
               will not be sent.
             </p>
 
@@ -450,7 +462,7 @@ const Notification = (props) => {
                 onClick={handleDelete}
                 className="rounded-md bg-red-600 px-4 py-2 text-white hover:bg-red-700"
               >
-                Delete
+                Submit
               </button>
             </div>
           </DialogPanel>
